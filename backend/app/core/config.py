@@ -21,7 +21,11 @@ class Settings(BaseSettings):
     PORT: int = 8000
     API_PREFIX: str = "/api/v1"
     LOG_LEVEL: str = "INFO"
-
+    # Google ADK / LLM Configurations
+    GEMINI_API_KEY: Optional[str] = None
+    AI_MODEL: str = "gemini-2.5-flash"
+    GOOGLE_CLOUD_PROJECT: Optional[str] = None
+    
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
