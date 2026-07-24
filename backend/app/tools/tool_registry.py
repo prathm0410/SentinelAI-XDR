@@ -16,18 +16,11 @@ from backend.app.tools.exceptions import (
 class ToolRegistry:
     """A thread-safe singleton registry for managing tool classes."""
 
-    _instance = None
+    _tools: Dict[str, Type[BaseTool]] = {}
     _lock = threading.Lock()
 
-    def __new__(cls) -> "ToolRegistry":
-        with cls._lock:
-            if cls._instance is None:
-                cls._instance = super().__new__(cls)
-                cls._instance._tools = {}
-                cls._instance._registry_lock = threading.Lock()
-            return cls._instance
-
-    def register(self, tool_class: Type[BaseTool]) -> None:
+    @classmethod
+    def register(cls, tool_class: Type[BaseTool]) -> None:
         """Register a new tool class.
 
         Args:
@@ -47,15 +40,16 @@ class ToolRegistry:
             logger.error(f"Failed to register tool {getattr(tool_class, '__name__', str(tool_class))}: Missing or invalid 'name' attribute.")
             raise ToolRegistrationError(f"Tool class {getattr(tool_class, '__name__', str(tool_class))} must have a valid string 'name' attribute.")
 
-        with self._registry_lock:
-            if tool_name in self._tools:
+        with cls._lock:
+            if tool_name in cls._tools:
                 logger.warning(f"Duplicate registration attempt: Tool '{tool_name}' is already registered.")
                 raise ToolAlreadyRegisteredError(f"Tool with name '{tool_name}' is already registered.")
 
-            self._tools[tool_name] = tool_class
+            cls._tools[tool_name] = tool_class
             logger.info(f"Successfully registered tool: '{tool_name}'")
 
-    def unregister(self, tool_name: str) -> None:
+    @classmethod
+    def unregister(cls, tool_name: str) -> None:
         """Remove a tool from the registry.
 
         Args:
@@ -64,15 +58,16 @@ class ToolRegistry:
         Raises:
             ToolNotFoundError: If the tool does not exist in the registry.
         """
-        with self._registry_lock:
-            if tool_name not in self._tools:
+        with cls._lock:
+            if tool_name not in cls._tools:
                 logger.warning(f"Missing tool lookup for unregister: '{tool_name}' not found.")
                 raise ToolNotFoundError(f"Cannot unregister tool. Tool '{tool_name}' not found.")
 
-            del self._tools[tool_name]
+            del cls._tools[tool_name]
             logger.info(f"Successfully removed tool: '{tool_name}'")
 
-    def get(self, tool_name: str) -> Type[BaseTool]:
+    @classmethod
+    def get(cls, tool_name: str) -> Type[BaseTool]:
         """Retrieve a registered tool class by name.
 
         Args:
@@ -84,14 +79,15 @@ class ToolRegistry:
         Raises:
             ToolNotFoundError: If the tool does not exist in the registry.
         """
-        with self._registry_lock:
-            if tool_name not in self._tools:
+        with cls._lock:
+            if tool_name not in cls._tools:
                 logger.warning(f"Missing tool lookup for get: '{tool_name}' not found in registry.")
                 raise ToolNotFoundError(f"Tool '{tool_name}' not found.")
 
-            return self._tools[tool_name]
+            return cls._tools[tool_name]
 
-    def exists(self, tool_name: str) -> bool:
+    @classmethod
+    def exists(cls, tool_name: str) -> bool:
         """Check if a tool is registered.
 
         Args:
@@ -100,14 +96,15 @@ class ToolRegistry:
         Returns:
             True if the tool is registered, False otherwise.
         """
-        with self._registry_lock:
-            return tool_name in self._tools
+        with cls._lock:
+            return tool_name in cls._tools
 
-    def list_tools(self) -> List[str]:
+    @classmethod
+    def list_tools(cls) -> List[str]:
         """Get a sorted list of all registered tool names.
 
         Returns:
             A sorted list containing the names of all registered tools.
         """
-        with self._registry_lock:
-            return sorted(self._tools.keys())
+        with cls._lock:
+            return sorted(cls._tools.keys())
